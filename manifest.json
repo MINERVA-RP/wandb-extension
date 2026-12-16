@@ -1,0 +1,26 @@
+{
+  "id": "wandb",
+  "name": "Weights & Biases",
+  "version": "0.1.0",
+  "apiVersion": 1,
+  "description": "Your W&B runs as a widget in any space.",
+  "author": "Minerva",
+  "homepage": "https://github.com/MINERVA-RP/wandb-extension",
+  "license": "Apache-2.0",
+  "contributes": {
+    "widgets": [
+      {
+        "id": "runs",
+        "name": "W&B runs",
+        "description": "Recent and running runs for a team or user.",
+        "glyph": "activity",
+        "entry": "dist/widget.js",
+        "defaultConfig": { "entity": "", "project": "", "refreshSeconds": 60 }
+      }
+    ],
+    "settings": { "entry": "dist/settings.js" }
+  },
+  "permissions": {
+    "network": ["https://api.wandb.ai"]
+  }
+}
