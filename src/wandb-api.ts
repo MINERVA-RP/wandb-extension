@@ -189,10 +189,14 @@ export type WandbHttpFetcher = (
   init?: { method?: string; headers?: Record<string, string>; body?: string },
 ) => Promise<HttpResponse>;
 
-export async function fetchRunningRuns(
-  config: WandbConfig,
+// POST a GraphQL query and parse the answer, throwing on an HTTP error or a
+// GraphQL error.
+async function graphql<T>(
+  config: Pick<WandbConfig, 'apiKey' | 'host'>,
   http: WandbHttpFetcher,
-): Promise<WandbFetchResult> {
+  query: string,
+  variables: Record<string, unknown> = {},
+): Promise<T> {
   const url = `${config.host.replace(/\/$/, '')}/graphql`;
   const res = await http(url, {
     method: 'POST',
@@ -201,14 +205,58 @@ export async function fetchRunningRuns(
       Authorization: basicAuth(config.apiKey),
       'User-Agent': 'minerva-wandb-extension',
     },
-    body: JSON.stringify({
-      query: RUNS_QUERY,
-      variables: { entity: config.entity },
-    }),
+    body: JSON.stringify({ query, variables }),
   });
   if (!res.ok) {
     const detail = res.body.slice(0, 200);
     throw new Error(`HTTP ${res.status}${detail ? `: ${detail}` : ''}`);
   }
-  return parseRunsResponse(JSON.parse(res.body) as GraphQLProjectsResponse);
+  return JSON.parse(res.body) as T;
+}
+
+export async function fetchRunningRuns(
+  config: WandbConfig,
+  http: WandbHttpFetcher,
+): Promise<WandbFetchResult> {
+  const json = await graphql<GraphQLProjectsResponse>(config, http, RUNS_QUERY, {
+    entity: config.entity,
+  });
+  return parseRunsResponse(json);
+}
+
+export const VIEWER_QUERY = `
+  query Viewer {
+    viewer {
+      username
+      entity
+    }
+  }
+`;
+
+export interface WandbViewer {
+  username: string | null;
+  // The default team or user for new runs.
+  entity: string | null;
+}
+
+interface GraphQLViewerResponse {
+  data?: { viewer?: { username?: string | null; entity?: string | null } | null };
+  errors?: Array<{ message: string }>;
+}
+
+export function parseViewerResponse(json: GraphQLViewerResponse): WandbViewer {
+  if (json.errors?.length) {
+    throw new Error(json.errors.map((e) => e.message).join('; '));
+  }
+  const viewer = json.data?.viewer;
+  if (!viewer) throw new Error('W&B didn’t recognize the key.');
+  return { username: viewer.username ?? null, entity: viewer.entity ?? null };
+}
+
+// Who the key belongs to, to check it works.
+export async function fetchViewer(
+  config: Pick<WandbConfig, 'apiKey' | 'host'>,
+  http: WandbHttpFetcher,
+): Promise<WandbViewer> {
+  return parseViewerResponse(await graphql<GraphQLViewerResponse>(config, http, VIEWER_QUERY));
 }

@@ -6,11 +6,15 @@
   "license": "Apache-2.0",
   "type": "module",
   "scripts": {
+    "build": "node scripts/build.mjs",
+    "package": "node scripts/build.mjs && node scripts/package.mjs",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
+    "esbuild": "^0.28.2",
+    "fflate": "^0.8.4",
     "typescript": "^5.6.3",
     "vitest": "^2.1.9"
   }

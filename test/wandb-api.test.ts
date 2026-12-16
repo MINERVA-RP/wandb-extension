@@ -3,8 +3,10 @@ import {
   basicAuth,
   entityUrl,
   fetchRunningRuns,
+  fetchViewer,
   formatRelative,
   parseRunsResponse,
+  parseViewerResponse,
   projectUrl,
   runUrl,
   type WandbHttpFetcher,
@@ -236,5 +238,25 @@ describe('fetchRunningRuns', () => {
     expect((http as ReturnType<typeof vi.fn>).mock.calls[0][0]).toBe(
       'https://api.wandb.ai/graphql',
     );
+  });
+});
+
+describe('fetchViewer', () => {
+  it('asks who the key belongs to', async () => {
+    const http: WandbHttpFetcher = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      statusText: 'OK',
+      body: JSON.stringify({ data: { viewer: { username: 'ada', entity: 'ada-lab' } } }),
+    }));
+    const viewer = await fetchViewer({ apiKey: 'k', host: 'https://api.wandb.ai' }, http);
+    expect(viewer).toEqual({ username: 'ada', entity: 'ada-lab' });
+    const body = JSON.parse((http as ReturnType<typeof vi.fn>).mock.calls[0][1]?.body ?? '{}');
+    expect(body.query).toContain('viewer');
+  });
+
+  it('fails for a key W&B does not recognize', () => {
+    expect(() => parseViewerResponse({ data: { viewer: null } })).toThrow(/recognize/);
+    expect(() => parseViewerResponse({ errors: [{ message: 'bad' }] })).toThrow('bad');
   });
 });
